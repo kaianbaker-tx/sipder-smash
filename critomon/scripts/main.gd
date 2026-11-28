@@ -692,13 +692,55 @@ func _battle(team: Array, trainer: Dictionary, keep_going := false) -> String:
 	return r
 
 
+## Places that heal you. When all your Crittermon faint, you wake up at
+## the closest one (not always the lab).
+const HEAL_SPOTS := [
+	{"place": "MOM", "npc": "mom", "area": "town", "pos": Vector3(-10.7, 0, 9.0),
+		"lines": ["Oh no, sweetie! You look so tired. Let me take care of your Crittermon.", "There! They're all better. You can do it!"]},
+	{"place": "CAMP CRITTER", "npc": "pearl", "area": "town", "pos": Vector3(19.6, 0, -145.5),
+		"lines": ["Welcome back to CAMP CRITTER! Rest here for a bit.", "Your Crittermon are all better now. Good luck out there!"]},
+	{"place": "PROFESSOR BIRCH'S LAB", "npc": "prof", "area": "lab", "pos": Lab.ORIGIN + Lab.TABLE + Vector3(0, 0, 2.0), "door": World.LAB_DOOR,
+		"lines": ["Don't worry! Your Crittermon are all better now. Try again!"]},
+]
+
+
+func _closest_heal_spot() -> Dictionary:
+	if area == "lab":
+		return HEAL_SPOTS[2]
+	var best: Dictionary = HEAL_SPOTS[0]
+	var best_d := INF
+	for s in HEAL_SPOTS:
+		# the lab is measured from its front door, out in town
+		var at: Vector3 = s.get("door", s.pos)
+		var d := player.global_position.distance_to(at)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+func _npc_by_id(id: String) -> NPC:
+	for n in npcs:
+		if n.id == id:
+			return n
+	return null
+
+
 func _blackout() -> void:
 	Game.heal_all()
-	_enter_area("lab", Lab.ORIGIN + Lab.TABLE + Vector3(0, 0, 2.0), 0.0)
+	var spot := _closest_heal_spot()
+	_enter_area(spot.area, spot.pos, 0.0)
+	var healer := _npc_by_id(spot.npc)
+	if healer:
+		player.face_point(healer.global_position)
+		healer.face_point(player.global_position)
+	rig.snap()
 	player.set_partner(Game.lead().sp)
 	await hud.fade_in(0.4)
-	await dialog.say("You hurried back to PROFESSOR BIRCH'S LAB...")
-	await dialog.say("Don't worry! Your Crittermon are all better now. Try again!", prof.title)
+	await dialog.say("You hurried to %s..." % spot.place)
+	for line in spot.lines:
+		await dialog.say(line, healer.title if healer else "")
+	Sfx.play("heal")
 	save_spot()
 
 
