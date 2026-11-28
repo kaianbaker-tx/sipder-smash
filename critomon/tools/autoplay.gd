@@ -5,6 +5,7 @@ extends Node
 ##   --start=route   skip the lab (get EMBERPUP and go straight to Route 1)
 ##   --until=lab     stop after the lab scene
 ##   --start=title   just take a picture of the title screen
+##   --start=faint   faint at a few places and print where you wake up
 ##   --start=c4bench how long the Connect Four computer thinks
 ##   --save --start=makesave --stage=picked|jax   write a save at that moment
 ##   --save --start=continue   press CONTINUE and print where you are
@@ -124,6 +125,29 @@ func _run() -> void:
 		print("AUTOPLAY: continue area=", main.area, " pos=", main.player.global_position.round(), " flags=", Game.flags.keys(),
 			" party=", _party_text(), " balls=", Game.bag.ball, " potions=", Game.bag.potion,
 			" jax_at=", main.rival.global_position.round())
+		get_tree().quit(0)
+		return
+	if start == "faint":
+		# lose a battle at a spot and print where you wake up
+		await main.begin(true)
+		await idle()
+		Game.set_flag("met_prof")
+		Game.set_flag("starter", "emberpup")
+		Game.set_flag("rival_starter", "bubbloo")
+		Game.set_flag("rival_c4")
+		Game.set_flag("got_items")
+		Game.add_mon(Dex.make("emberpup", 6))
+		main.apply_story()
+		var where: Dictionary = {"town": Vector3(-5, 0, -5), "lab_door": Vector3(10, 0, -8), "route": Vector3(-4, 0, -110), "arena": Vector3(0, 0, -200)}
+		for k in where:
+			main.player.teleport(where[k], 0.0)
+			main.area = "town"
+			Game.party[0].hp = 0
+			main.busy = true
+			await main._blackout()
+			main.busy = false
+			shot("faint_" + k)
+			print("AUTOPLAY: fainted at ", k, " -> woke up in ", main.area, " at ", main.player.global_position.round(), " hp ", Game.party[0].hp)
 		get_tree().quit(0)
 		return
 	if start == "title":
